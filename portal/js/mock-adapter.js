@@ -206,7 +206,7 @@
         }
         return { ok: true, invited, skipped, rejected, held, failed, remainingHour: remaining, stoppedReason, rows: out, mockNote: "Demo mode: no email is sent." };
       },
-      // Upload CLA fees (migration 22): admins submit a file as a PENDING batch; only a super admin approves (then it is live) or rejects.
+      // Upload CLA fees (migration 22, 23): an admin's upload goes live at once (migration 23, John 11/28: no approval step).
       async getClaFees() {   // public: what the calculator overlays on the sheet (no notes)
         const s = load(), live = s.claFeesLive || [], states = [...new Set(live.map((r) => r.state))].sort();
         return { states: states.map((st) => ({ state: st, approvedAt: live.filter((r) => r.state === st).map((r) => r.approvedAt).sort().pop() })),
@@ -229,6 +229,7 @@
           createdBy: u.id, createdAt: new Date().toISOString(), decidedBy: null, decidedAt: null, decisionNote: null,
           rows: v.rows.map((r) => ({ line: r.line, active: r.active, state: r.state, feeName: r.feeName, transaction: r.transaction, amount: r.amount, paidBy: r.paidBy, leSection: r.leSection, defaultOn: r.defaultOn, notes: r.notes || null })) };
         s.claFeeBatches.push(b); log(s, u.id, "cla_fees_changed", "cla_fee_batch", b.id, { op: "submit", states: b.states, rows: b.rowCount, file_name: b.fileName }); save(s);
+        decideFees(s, u, b.id, "approved", "Live on upload (no approval step since 11/28).");   // migration 23: an upload goes live at once
         return { id: b.id };
       },
       async adminWithdrawClaFeeBatch(id, note) { const s = load(), u = needAdmin(s); decideFees(s, u, id, "withdrawn", note); },
