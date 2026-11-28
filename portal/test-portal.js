@@ -1527,19 +1527,18 @@ const JPG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], PNG = [0x89, 0x50, 0x4e, 0x47,
     await as("sample.robin.admin@clatitle.com");
     await reject(A.adminSubmitClaFeeBatch({ rows: good.concat([Object.assign({}, good[0], { state: "ZZ" })]) }), /Nothing was saved.*Row 4/, "fee upload (mock): a bad row saves nothing (server-side check too)");
     const sub = await A.adminSubmitClaFeeBatch({ fileName: "md-nj.csv", note: "2027", rows: good }); assert.ok(sub.id);
-    let bs = await A.adminListClaFeeBatches(); assert.strictEqual(bs[0].status, "pending"); sameJ(bs[0].states, ["MD", "NJ"]);
-    assert.strictEqual((await A.getClaFees()).states.length, 0); ok("fee upload (mock): an admin's upload waits as pending; nothing is live yet");
-    await reject(A.adminSubmitClaFeeBatch({ rows: [good[0]] }), /already an upload waiting for approval for MD/, "fee upload (mock): one pending upload per state");
-    await reject(A.superApproveClaFeeBatch(sub.id), /Only a super admin/, "fee upload (mock): a plain admin cannot approve");
-    await as("sample.admin@clatitle.com"); await A.superApproveClaFeeBatch(sub.id, "OK");
+    // migration 23 (John, 11/28: no approval step): an admin's upload is live at once
+    let bs = await A.adminListClaFeeBatches(); assert.strictEqual(bs[0].status, "approved"); sameJ(bs[0].states, ["MD", "NJ"]); assert.strictEqual(bs[0].decidedBy, bs[0].createdBy);
     w.localStorage.removeItem("cla_portal_mock_session");
     const live = await A.getClaFees(); sameJ(live.states.map((x) => x.state), ["MD", "NJ"]); assert.strictEqual(live.rows.length, 3); assert.ok(!("notes" in live.rows[0]));
-    ok("fee upload (mock): the super admin approves; anyone (signed out too) now reads MD and NJ, without notes");
-    await as("sample.admin@clatitle.com"); await reject(A.superApproveClaFeeBatch(sub.id), /already approved/, "fee upload (mock): an upload is approved once");
-    const s2 = await A.adminSubmitClaFeeBatch({ fileName: "md.csv", rows: [Object.assign({}, good[0], { amount: "1200" })] }); await A.superRejectClaFeeBatch(s2.id, "no");
-    const s3 = await A.adminSubmitClaFeeBatch({ fileName: "md.csv", rows: [Object.assign({}, good[0], { amount: "1200" })] }); await A.adminWithdrawClaFeeBatch(s3.id);
-    assert.strictEqual((await A.getClaFees()).rows.find((r) => r.state === "MD" && r.paidBy === "Buyer").amount, 1125); ok("fee upload (mock): rejected and withdrawn uploads change nothing");
-    const ops = (await A.adminAuditLog(100)).filter((r) => r.action === "cla_fees_changed").map((r) => r.details.op).reverse().join(","); assert.strictEqual(ops, "submit,approve,submit,reject,submit,withdraw"); ok("fee upload (mock): every submit / approve / reject / withdraw is in the audit log");
+    ok("fee upload (mock): an admin's upload goes live at once (no approval step); anyone (signed out too) now reads MD and NJ, without notes");
+    await as("sample.admin@clatitle.com"); await reject(A.superApproveClaFeeBatch(sub.id), /already approved/, "fee upload (mock): there is nothing left to approve");
+    await reject(A.adminWithdrawClaFeeBatch(sub.id), /already approved/, "fee upload (mock): a live upload cannot be withdrawn (upload the old file again instead)");
+    await as("sample.robin.admin@clatitle.com"); await A.adminSubmitClaFeeBatch({ fileName: "md.csv", rows: [Object.assign({}, good[0], { amount: "1200" })] });
+    sameJ((await A.getClaFees()).rows.filter((r) => r.state === "MD").map((r) => r.amount), [1200]); assert.ok((await A.getClaFees()).rows.some((r) => r.state === "NJ"));
+    await A.adminSubmitClaFeeBatch({ fileName: "md-nj.csv", rows: good }); assert.strictEqual((await A.getClaFees()).rows.find((r) => r.state === "MD" && r.paidBy === "Buyer").amount, 1125);
+    ok("fee upload (mock): a new upload replaces only its own states, at once; uploading the old file puts the old fees back");
+    const ops = (await A.adminAuditLog(100)).filter((r) => r.action === "cla_fees_changed").map((r) => r.details.op).reverse().join(","); assert.strictEqual(ops, "submit,approve,submit,approve,submit,approve"); ok("fee upload (mock): every upload is in the audit log (submit + approve)");
 
     // calculator: the approved MD rows replace the sheet's MD rows only (real index.html; portal-hook not loaded, the API is called directly)
     {
@@ -1573,21 +1572,12 @@ const JPG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], PNG = [0x89, 0x50, 0x4e, 0x47,
     await pick(R, "bad.csv", bad);
     assert.ok(!R.d.getElementById("fePreview").hidden); assert.ok(R.d.getElementById("feSubmit").disabled); assert.match(R.d.getElementById("feErrs").textContent, /Amount must be a number/); assert.match(R.d.getElementById("feErrs").textContent, /^Fix these rows[\s\S]*3/);
     assert.match(R.d.getElementById("feDiff").textContent, /can’t quote New Jersey yet/); assert.match(R.d.getElementById("feDiff").textContent, /Changed/);
-    ok("admin.html: a file with a bad amount shows the row (spreadsheet row 3), blocks Send for approval, and still shows the diff and the NJ warning");
+    ok("admin.html: a file with a bad amount shows the row (spreadsheet row 3), blocks Upload and go live, and still shows the diff and the NJ warning");
     await pick(R, "md.csv", bad.replace(",abc,", ",215,"));
     assert.ok(!R.d.getElementById("feSubmit").disabled); R.d.getElementById("feSubmit").click(); for (let i = 0; i < 50 && !R.d.getElementById("feOk").textContent; i++) await tick(20);
-    assert.match(R.d.getElementById("feOk").textContent, /Sent for approval \(MD, NJ\)\. A super admin will review it/); assert.match(R.d.getElementById("fePend").textContent, /md\.csv/);
-    R.d.querySelector("[data-ferev]").click(); for (let i = 0; i < 50 && !R.d.getElementById("feWithdraw"); i++) await tick(20);
-    assert.ok(!R.d.getElementById("feApprove") && /Waiting for a super admin/.test(R.d.getElementById("feReview").textContent)); ok("admin.html: an admin sends a clean file for approval; the review shows no Approve button for a plain admin");
-    const store = R.dom.window.localStorage.getItem("cla_portal_mock_v1"); R.dom.window.close();
-    const S = await renderAdmin("sample.admin@clatitle.com", false, null, () => store); S.d.querySelectorAll("#tabs button")[6].click();
-    for (let i = 0; i < 50 && !S.d.querySelector("[data-ferev]"); i++) await tick(20);
-    S.d.querySelector("[data-ferev]").click(); for (let i = 0; i < 50 && !S.d.getElementById("feApprove"); i++) await tick(20);
-    assert.match(S.d.getElementById("feReview").textContent, /Settlement Fee to CLA Title & Escrow[\s\S]*\$1,075\$1,125/); S.d.getElementById("feApprove").click();
-    for (let i = 0; i < 50 && !S.d.getElementById("feOk").textContent; i++) await tick(20);
-    assert.match(S.d.getElementById("feOk").textContent, /Approved\. The calculator now uses these CLA fees for MD, NJ/); assert.match(S.d.getElementById("feSrcRows").textContent, /Maryland \(MD\)Portal/); assert.match(S.d.getElementById("feHist").textContent, /Approved, live/);
-    assert.match(S.d.getElementById("feSrcRows").textContent, /New Jersey \(NJ\)Portal[\s\S]*Not in the calculator yet/);
-    ok("admin.html: the super admin reviews the diff ($1,075 -> $1,125) and approves; MD and NJ now come from the portal and the history shows Approved, live"); S.dom.window.close();
+    assert.match(R.d.getElementById("feOk").textContent, /Live: the calculator now uses these CLA fees for MD, NJ/); assert.ok(!R.d.querySelector("[data-ferev]")); assert.match(R.d.getElementById("fePendSub").textContent, /uploads go live right away/);
+    assert.match(R.d.getElementById("feSrcRows").textContent, /Maryland \(MD\)Portal/); assert.match(R.d.getElementById("feSrcRows").textContent, /New Jersey \(NJ\)Portal[\s\S]*Not in the calculator yet/); assert.match(R.d.getElementById("feHist").textContent, /md\.csv/);
+    ok("admin.html: an admin uploads a clean file and it is live at once (no approval step); MD and NJ now come from the portal and the history lists it"); R.dom.window.close();
   }
 
 console.log("\nALL PASS (" + pass + " checks)");
