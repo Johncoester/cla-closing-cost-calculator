@@ -13,7 +13,7 @@
     MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey",
     NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina",
     SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming" };
-  // States the calculator can quote today (its State dropdown in index.html; a test keeps the two in step).
+  // States on the public calculator by default (its State dropdown in index.html; a test keeps the two in step). Staff can quote every state on the States tab.
   CLA.CALC_STATES = ["MD", "DC", "VA", "FL", "PA", "WV", "MI"];
   const TX = { purchase: "Purchase", refi: "Refi", refinance: "Refi", financed: "Financed", both: "Both" };
   const PAY = { buyer: "Buyer", seller: "Seller", borrower: "Borrower", split: "Split" };
@@ -81,7 +81,7 @@
     const stateWarnings = {};
     for (const st of states) {
       const w = [], mine = ok.filter((r) => r.state === st);
-      if (!CLA.CALC_STATES.includes(st)) w.push("The calculator can’t quote " + (CLA.US_STATES[st] || st) + " yet (no counties, recording fees, transfer taxes or title premiums). These fees will be saved and used once " + st + " is added to the calculator.");
+      if (!CLA.CALC_STATES.includes(st)) w.push((CLA.US_STATES[st] || st) + " isn’t on the public calculator yet: only signed-in CLA staff can quote it. These fees are used right away for staff, and for everyone once " + st + " is turned on (States tab, Public = Y).");
       if (!mine.some((r) => r.active)) w.push("Every " + st + " row is inactive: " + st + " quotes would show no CLA fees.");
       else if (!mine.some((r) => r.active && /^settlement fee to cla title/i.test(r.feeName))) w.push("No active “Settlement Fee to CLA Title & Escrow” row: rep pricing can’t lower the settlement fee in " + st + ".");
       stateWarnings[st] = w;
