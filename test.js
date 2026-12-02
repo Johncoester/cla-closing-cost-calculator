@@ -16,6 +16,20 @@ const line=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0)
  const om=w=>w.some(x=>/original mortgagor affidavit/.test(x));
  ok(om(X.calc(R,inp({type:"refi",state:"MD",county:"Montgomery",loan:500000,payoff:350000})).warnings),"MD refi with a payoff notes the original mortgagor affidavit");
  ok(!om(X.calc(R,inp({type:"refi",state:"MD",county:"Montgomery",loan:350000,payoff:0})).warnings)&&!om(X.calc(R,inp({})).warnings)&&!om(va(300000).warnings),"no affidavit note on an MD refi with no payoff, an MD purchase, or a VA refi")}
+// Dec 2 2026: Stewart Title Guaranty premiums (manuals from Andrew, Stewart) as a second underwriter; Fidelity stays the default
+{const SW="Stewart Title Guaranty",pr=o=>X.premiums(R,inp(Object.assign({uw:SW},o)));
+ let p=pr({pol:"basic"});ok(near(p.owner,2276.5)&&near(p.lenderActual,350),"Stewart MD $450k owner's basic $2,276.50, simultaneous loan $350");
+ ok(near(pr({}).owner,2730.5),"Stewart MD $450k homeowner's (enhanced) $2,730.50");
+ ok(near(pr({pol:"basic",price:100000,loan:80000}).owner,541)&&near(pr({pol:"basic",price:40000,loan:30000}).owner,350),"Stewart MD owner's minimum $350");
+ ok(near(pr({pol:"basic",rate:"reissue"}).owner,1365.9),"Stewart MD reissue = 60% ($1,365.90)");
+ p=pr({state:"DC",county:"District of Columbia",pol:"basic",price:600000,loan:480000});ok(near(p.owner,3150)&&near(p.lenderActual,100),"Stewart DC $600k owner's $3,150, simultaneous loan $100");
+ ok(near(pr({type:"refi",state:"DC",county:"District of Columbia",loan:400000}).lenderActual,846),"Stewart DC $400k refinance $846");
+ ok(near(pr({type:"refi",state:"VA",county:"Fairfax",loan:300000}).lenderActual,635.25),"Stewart VA $300k refinance = 70% of loan charge ($635.25)");
+ p=pr({state:"VA",county:"Fairfax",pol:"basic",price:500000,loan:550000});ok(near(p.owner,2000)&&near(p.lenderActual,200+50*2.40),"Stewart VA loan above price: $200 + excess at loan rates");
+ ok(near(pr({state:"WV",county:"Berkeley",pol:"basic",price:300000,loan:240000}).owner,1200)&&near(pr({state:"WV",county:"Berkeley",pol:"basic",rate:"reissue",price:300000,loan:240000}).owner,840),"Stewart WV $300k owner's $1,200, reissue 70% $840");
+ p=pr({state:"MI",county:"Oakland",pol:"basic",price:250000,loan:200000});ok(near(p.owner,1474.5)&&near(p.lenderActual,853),"Stewart MI $250k owner's $1,474.50; $200k loan charged in full $853");
+ const fp=X.premiums(R,inp({state:"PA",county:"Allegheny",price:300000,loan:240000})),sp=pr({state:"PA",county:"Allegheny",price:300000,loan:240000});ok(fp.owner>0&&near(fp.owner,sp.owner)&&near(fp.lenderActual,sp.lenderActual),"PA is promulgated: Stewart = Fidelity");
+ ok(near(X.premiums(R,inp({pol:"basic"})).owner,2276.5)&&X.premiums(R,inp({})).owner!==pr({}).owner,"Fidelity MD rows unchanged and kept separate");}
 // John, Nov 16 2026 (Melissa Gamble; closed files MD-26-32159, MD-26-32155): Maryland loan bigger than the price
 {const ln=(q,re)=>q.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0),by=(q,re)=>q.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b,0);
  const pg1=X.calc(R,inp({county:"Prince George's",price:525000,loan:536287}));
