@@ -16,6 +16,28 @@ const line=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0)
  const om=w=>w.some(x=>/original mortgagor affidavit/.test(x));
  ok(om(X.calc(R,inp({type:"refi",state:"MD",county:"Montgomery",loan:500000,payoff:350000})).warnings),"MD refi with a payoff notes the original mortgagor affidavit");
  ok(!om(X.calc(R,inp({type:"refi",state:"MD",county:"Montgomery",loan:350000,payoff:0})).warnings)&&!om(X.calc(R,inp({})).warnings)&&!om(va(300000).warnings),"no affidavit note on an MD refi with no payoff, an MD purchase, or a VA refi")}
+// Dec 2 2026: Stewart Title Guaranty premiums (manuals from Andrew, Stewart) as a second underwriter; Fidelity stays the default
+{const SW="Stewart Title Guaranty",pr=o=>X.premiums(R,inp(Object.assign({uw:SW},o)));
+ let p=pr({pol:"basic"});ok(near(p.owner,2276.5)&&near(p.lenderActual,350),"Stewart MD $450k owner's basic $2,276.50, simultaneous loan $350");
+ ok(near(pr({}).owner,2730.5),"Stewart MD $450k homeowner's (enhanced) $2,730.50");
+ ok(near(pr({pol:"basic",price:100000,loan:80000}).owner,541)&&near(pr({pol:"basic",price:40000,loan:30000}).owner,350),"Stewart MD owner's minimum $350");
+ ok(near(pr({pol:"basic",rate:"reissue"}).owner,1365.9),"Stewart MD reissue = 60% ($1,365.90)");
+ p=pr({state:"DC",county:"District of Columbia",pol:"basic",price:600000,loan:480000});ok(near(p.owner,3150)&&near(p.lenderActual,100),"Stewart DC $600k owner's $3,150, simultaneous loan $100");
+ ok(near(pr({type:"refi",state:"DC",county:"District of Columbia",loan:400000}).lenderActual,846),"Stewart DC $400k refinance $846");
+ ok(near(pr({type:"refi",state:"VA",county:"Fairfax",loan:300000}).lenderActual,635.25),"Stewart VA $300k refinance = 70% of loan charge ($635.25)");
+ p=pr({state:"VA",county:"Fairfax",pol:"basic",price:500000,loan:550000});ok(near(p.owner,2000)&&near(p.lenderActual,200+50*2.40),"Stewart VA loan above price: $200 + excess at loan rates");
+ ok(near(pr({state:"WV",county:"Berkeley",pol:"basic",price:300000,loan:240000}).owner,1200)&&near(pr({state:"WV",county:"Berkeley",pol:"basic",rate:"reissue",price:300000,loan:240000}).owner,840),"Stewart WV $300k owner's $1,200, reissue 70% $840");
+ p=pr({state:"MI",county:"Oakland",pol:"basic",price:250000,loan:200000});ok(near(p.owner,1474.5)&&near(p.lenderActual,853),"Stewart MI $250k owner's $1,474.50; $200k loan charged in full $853");
+ const fp=X.premiums(R,inp({state:"PA",county:"Allegheny",price:300000,loan:240000})),sp=pr({state:"PA",county:"Allegheny",price:300000,loan:240000});ok(fp.owner>0&&near(fp.owner,sp.owner)&&near(fp.lenderActual,sp.lenderActual),"PA is promulgated: Stewart = Fidelity");
+ ok(near(X.premiums(R,inp({pol:"basic"})).owner,2276.5)&&X.premiums(R,inp({})).owner!==pr({}).owner,"Fidelity MD rows unchanged and kept separate");}
+// Dec 2 2026: 44 staff-only states (States tab Public = N) with Stewart premiums, counties, recording fees and transfer taxes
+{const SW="Stewart Title Guaranty",q=o=>X.calc(R,inp(Object.assign({uw:SW,pol:"basic",payoff:0},o))),ln=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0);
+ ok(X.stateLists(R).pub.length===7&&X.stateLists(R).all.length===51&&!X.stateLists(R).pub.includes("TX"),"States: 7 public, 51 for staff");
+ ok(near(X.premiums(R,inp({uw:SW,state:"TX",county:"Harris",price:400000,loan:320000,pol:"basic"})).owner,2413),"TX promulgated owner's $400k = $2,413 (832 + 300 x 5.27)");
+ const ny=q({state:"NY",county:"Kings",price:600000,loan:480000});ok(near(ln(ny,/^NYC real property/),8550)&&near(ln(ny,/^Mortgage recording/),8640)&&near(ln(ny,/^State transfer/),2400),"NY Kings $600k: RPTT 1.425%, MRT 1.8%, state $2/$500");
+ const wa=q({state:"WA",county:"King",price:600000,loan:480000});ok(near(ln(wa,/^State real estate excise/),525000*0.011+75000*0.0128),"WA graduated REET (1.10% to $525k, 1.28% above)");
+ ok(!q({state:"TX",county:"Harris",price:400000,loan:320000}).warnings.some(w=>/transfer\/recordation/.test(w)),"no-transfer-tax state: no missing-tax warning");
+ ok(near(X.premiums(R,inp({uw:SW,state:"NV",county:"Clark",price:300000,loan:240000,pol:"basic"})).lenderActual,678),"NV Clark: loan with owner's uses the simultaneous column ($678 at $240k)");}
 // John, Nov 16 2026 (Melissa Gamble; closed files MD-26-32159, MD-26-32155): Maryland loan bigger than the price
 {const ln=(q,re)=>q.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0),by=(q,re)=>q.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b,0);
  const pg1=X.calc(R,inp({county:"Prince George's",price:525000,loan:536287}));
@@ -42,7 +64,8 @@ const line=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0)
 // counties / ZIP
 for(const[st,n]of[["MD",24],["VA",133],["DC",1],["FL",67]]){const l=X.allCounties(R,st);ok(l.length===n,`${st} has ${n} counties (got ${l.length})`)}
 for(const[z,st,co]of[["20850","MD","Montgomery"],["21201","MD","Baltimore City"],["22030","VA","Fairfax"],["20001","DC","District of Columbia"],["33101","FL","Miami-Dade"],["32801","FL","Orange"],["21704","MD","Frederick"],["21740","MD","Washington"],["20646","MD","Charles"],["22601","VA","Winchester City"],["34102","FL","Collier"]]){const r=X.zipLookup(z);ok(r&&r.state===st&&r.county===co,`ZIP ${z} -> ${co}, ${st}`)}
-ok(X.zipLookup("90210")===null,"out-of-area ZIP -> null");
+ok(X.zipLookup("90210")?.state==="CA"&&X.zipLookup("90210").county==="Los Angeles"&&X.zipLookup("00000")===null,"Dec 2 2026: every state's ZIPs are on file (90210 -> Los Angeles, CA); a made-up ZIP -> null");
+ok(JSON.stringify(X.stateLists({States:[]}).pub)===JSON.stringify(X.PUBLIC_DEFAULT)&&JSON.stringify(X.stateLists({States:[{State:"TX",Public:"N"},{State:"MD",Public:"Y"}]}))===JSON.stringify({pub:["MD"],all:["MD","TX"]}),"States tab: Public N states are staff-only; no tab = the 7 public states");
 // Michigan (added 2026-11-24: $30 per document recording; state $3.75 + county $0.55 per $500, seller pays; premiums wait on Fidelity's MI manual)
 {const l=X.allCounties(R,"MI");ok(l.length===83&&l.includes("St. Clair")&&l.includes("Wayne"),`MI has 83 counties (got ${l.length})`)}
 for(const[z,co]of[["48226","Wayne"],["48009","Oakland"],["49503","Kent"],["48104","Washtenaw"]]){const r=X.zipLookup(z);ok(r&&r.state==="MI"&&r.county===co,`ZIP ${z} -> ${co}, MI`)}

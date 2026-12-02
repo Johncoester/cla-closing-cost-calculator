@@ -66,7 +66,7 @@
     // ---- staff feedback button (admin, super admin, rep only; clients and guests never load it) ----
     // (loads its own file, so it works even if a cached portal-ui.js predates CLA.startFeedback; the widget re-checks the role itself)
     if (me && ["super_admin", "admin", "rep"].includes(me.role) && me.status !== "disabled") {
-      const fv = (CLA.FEEDBACK_V || "20261125a");
+      const fv = (CLA.FEEDBACK_V || "20261202a");
       (CLA.mountFeedback ? Promise.resolve() : load(base + "js/feedback-widget.js?v=" + fv)).then(() => CLA.mountFeedback({ A, me, base, ver: fv })).catch(() => {});   // optional: never break the calculator over it
     }
 
@@ -90,6 +90,11 @@
     // A rep whose email is in a pricing table gets that table's CLA settlement fees, a client (realtor) their rep's table (the database decides: get_my_fee_overrides()).
     // Only that one fee line changes; premiums and recording fees are never touched. Anything wrong (migration not applied yet, network)
     // = standard fees, silently: never break the calculator over it.
+    // ---- staff-only states (States tab Public = N): CLA reps and admins can quote them, the public can't ----
+    if (me && ["super_admin", "admin", "rep"].includes(me.role) && me.status !== "disabled" && window.CLA_QUOTE_API.showAllStates) {
+      try { window.CLA_QUOTE_API.showAllStates(); } catch (e) { /* public states only */ }
+    }
+
     if (me && A.getMyFeeOverrides && window.CLA_QUOTE_API.setFeeOverrides) {
       try { const ov = await A.getMyFeeOverrides(); if (ov && ov.length) window.CLA_QUOTE_API.setFeeOverrides(ov); } catch (e) { /* standard fees */ }
     }

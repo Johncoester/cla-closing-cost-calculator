@@ -1306,8 +1306,8 @@ const JPG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], PNG = [0x89, 0x50, 0x4e, 0x47,
 
     // cache-bust: every ?v= in index.html and TOUR_V agree
     const vs = [...idx.matchAll(/\?v=(\d{8}[a-z])/g)].map((m) => m[1]), pu = fs.readFileSync(path.join(__dirname, "js", "portal-ui.js"), "utf8");
-    assert.deepStrictEqual(vs, ["20261125a", "20261116a", "20261125a"]);
-    assert.ok(new RegExp('CLA.TOUR_V = "20261125a"').test(pu) && idx.includes('var V="20261125a"')); ok("calculator tour: zip-county, portal-hook, the tour loader and CLA.TOUR_V are 20261125a; fee-snapshot is cache-busted separately (20261116a)");
+    assert.deepStrictEqual(vs, ["20261202a", "20261202a", "20261202a"]);
+    assert.ok(new RegExp('CLA.TOUR_V = "20261202a"').test(pu) && idx.includes('var V="20261202a"')); ok("calculator tour: zip-county, portal-hook, the tour loader and CLA.TOUR_V are 20261202a; fee-snapshot is cache-busted separately (20261116a)");
     // the new elements are inert in print and add no external requests
     assert.ok(/@media print\{[\s\S]*?\.claChip\{display:none!important\}/.test(idx) && !/https?:\/\//.test(tj2)); ok("calculator tour: the chip is not printed; tour.js has no external libraries or CDN");
   }
@@ -1514,7 +1514,7 @@ const JPG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], PNG = [0x89, 0x50, 0x4e, 0x47,
     ]);
     sameJ(v.rows.map((r) => r.errors.length ? r.errors[0].split(" ")[0] : "ok"), ["ok", "State", "Transaction", "Amount", "Paid", "LE", "Active", "Duplicate", "ok", "ok"]);
     assert.strictEqual(v.rows[0].amount, 1125); assert.strictEqual(v.rows[9].transaction, "Refi"); assert.strictEqual(v.errorCount, 7);
-    assert.match(v.rows[8].warnings[0], /refinance has no seller/); assert.match(v.stateWarnings.NJ.join(" "), /can’t quote New Jersey yet/); assert.match(v.stateWarnings.NJ.join(" "), /No active “Settlement Fee/);
+    assert.match(v.rows[8].warnings[0], /refinance has no seller/); assert.match(v.stateWarnings.NJ.join(" "), /New Jersey isn’t on the public calculator yet/); assert.match(v.stateWarnings.NJ.join(" "), /No active “Settlement Fee/);
     assert.strictEqual(v.stateWarnings.MD.length, 0); ok("fee upload: preview flags bad state / transaction / amount / payer / section / flag / duplicate rows, warns about a state the calculator can't quote yet and a missing settlement fee");
     const nd = CLA.diffFees([Object.assign({}, mdNow[0], { amount: 2000 }), Object.assign({}, mdNow[1]), { state: "MD", feeName: "New Fee", transaction: "Purchase", paidBy: "Buyer", amount: 25, leSection: "C", active: true, defaultOn: true }], current).MD;
     assert.strictEqual(nd.changed.length, 1); assert.ok(nd.changed[0].big && nd.changed[0].fields.includes("amount")); assert.strictEqual(nd.added.length, 1); assert.strictEqual(nd.removed.length, mdNow.length - 2); assert.strictEqual(nd.same, 1);
@@ -1572,7 +1572,7 @@ const JPG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], PNG = [0x89, 0x50, 0x4e, 0x47,
     const bad = "Active,State,Fee Name,Transaction,Amount,Paid By,LE Section,Default On,Notes\nY,MD,Settlement Fee to CLA Title & Escrow,Purchase,1125,Buyer,C,Y,\nY,MD,Doc Preparation Fee,Purchase,abc,Seller,C,Y,\nY,NJ,Settlement Fee to CLA Title & Escrow,Purchase,950,Buyer,C,Y,\n";
     await pick(R, "bad.csv", bad);
     assert.ok(!R.d.getElementById("fePreview").hidden); assert.ok(R.d.getElementById("feSubmit").disabled); assert.match(R.d.getElementById("feErrs").textContent, /Amount must be a number/); assert.match(R.d.getElementById("feErrs").textContent, /^Fix these rows[\s\S]*3/);
-    assert.match(R.d.getElementById("feDiff").textContent, /can’t quote New Jersey yet/); assert.match(R.d.getElementById("feDiff").textContent, /Changed/);
+    assert.match(R.d.getElementById("feDiff").textContent, /New Jersey isn’t on the public calculator yet/); assert.match(R.d.getElementById("feDiff").textContent, /Changed/);
     ok("admin.html: a file with a bad amount shows the row (spreadsheet row 3), blocks Send for approval, and still shows the diff and the NJ warning");
     await pick(R, "md.csv", bad.replace(",abc,", ",215,"));
     assert.ok(!R.d.getElementById("feSubmit").disabled); R.d.getElementById("feSubmit").click(); for (let i = 0; i < 50 && !R.d.getElementById("feOk").textContent; i++) await tick(20);
@@ -1586,7 +1586,7 @@ const JPG = [0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0], PNG = [0x89, 0x50, 0x4e, 0x47,
     assert.match(S.d.getElementById("feReview").textContent, /Settlement Fee to CLA Title & Escrow[\s\S]*\$1,075\$1,125/); S.d.getElementById("feApprove").click();
     for (let i = 0; i < 50 && !S.d.getElementById("feOk").textContent; i++) await tick(20);
     assert.match(S.d.getElementById("feOk").textContent, /Approved\. The calculator now uses these CLA fees for MD, NJ/); assert.match(S.d.getElementById("feSrcRows").textContent, /Maryland \(MD\)Portal/); assert.match(S.d.getElementById("feHist").textContent, /Approved, live/);
-    assert.match(S.d.getElementById("feSrcRows").textContent, /New Jersey \(NJ\)Portal[\s\S]*Not in the calculator yet/);
+    assert.match(S.d.getElementById("feSrcRows").textContent, /New Jersey \(NJ\)Portal[\s\S]*Staff only/);
     ok("admin.html: the super admin reviews the diff ($1,075 -> $1,125) and approves; MD and NJ now come from the portal and the history shows Approved, live"); S.dom.window.close();
   }
 
