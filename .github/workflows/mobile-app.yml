@@ -31,12 +31,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: 'app/android/**/*.gradle*' }
       - run: npm ci
       - run: echo "APP_VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - run: npm run sync
       - name: Test APK
-        run: cd android && ./gradlew --no-daemon assembleDebug
+        # Maven Central sometimes answers 429 (rate limit) on shared runners: retry once after a pause
+        run: cd android && (./gradlew --no-daemon assembleDebug || (sleep 60 && ./gradlew --no-daemon assembleDebug))
       - uses: actions/upload-artifact@v4
         with: { name: cla-closing-costs-android-test-apk, path: app/android/app/build/outputs/apk/debug/app-debug.apk }
       - name: Signed Play Store bundle
