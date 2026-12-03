@@ -1,0 +1,11 @@
+{
+  "appId": "com.clatitle.closingcosts",
+  "appName": "CLA Title",
+  "webDir": "www",
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#ffffff", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": false, "backgroundColor": "#ffffff" }
+  },
+  "ios": { "contentInset": "never" },
+  "android": { "allowMixedContent": false }
+}
