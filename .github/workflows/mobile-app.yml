@@ -1,0 +1,84 @@
+# Builds the CLA Closing Costs phone app (app/) in the cloud, so nobody needs a Mac or Android Studio.
+#
+# Every run:  Android test APK (install on any Android phone) + an iOS simulator build (proves the Xcode project compiles).
+# Store builds turn on by themselves once the secrets below exist in Settings > Secrets and variables > Actions:
+#   Android (Google Play): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#       -> signed .aab artifact to upload in Play Console
+#   iOS (App Store / TestFlight): APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (App Store Connect API key)
+#       -> archived, signed and uploaded straight to TestFlight
+name: Mobile app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["app/**", "index.html", "fee-snapshot.js", "zip-county.js", "img/**", ".github/workflows/mobile-app.yml"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/mobile-app.yml"]
+
+concurrency:
+  group: mobile-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: 'app/android/**/*.gradle*' }
+      - run: npm ci
+      - run: echo "APP_VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+      - run: npm run sync
+      - name: Test APK
+        # Maven Central sometimes answers 429 (rate limit) on shared runners: retry once after a pause
+        run: cd android && (./gradlew --no-daemon assembleDebug || (sleep 60 && ./gradlew --no-daemon assembleDebug))
+      - uses: actions/upload-artifact@v4
+        with: { name: cla-closing-costs-android-test-apk, path: app/android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Signed Play Store bundle
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+          cd android && ./gradlew --no-daemon bundleRelease
+      - if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: cla-closing-costs-play-store-aab, path: app/android/app/build/outputs/bundle/release/app-release.aab }
+
+  ios:
+    runs-on: macos-15
+    defaults: { run: { working-directory: app } }
+    env:
+      HAS_ASC: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npm run sync
+      - name: Simulator build (no signing)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 30
+      - name: Archive and upload to TestFlight
+        if: env.HAS_ASC == 'true' && github.event_name != 'pull_request'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          echo "${{ secrets.ASC_KEY_P8_BASE64 }}" | base64 -d > "$RUNNER_TEMP/asc.p8"
+          VER=$(node -p "require('./package.json').version")
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/asc.p8 -authenticationKeyID $KEY_ID -authenticationKeyIssuerID $ISSUER"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" archive DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VER" CURRENT_PROJECT_VERSION="${{ github.run_number }}" $AUTH | tail -n 30
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist ios/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" $AUTH | tail -n 30

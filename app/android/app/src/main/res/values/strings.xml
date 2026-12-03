@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CLA Title</string>
+    <string name="title_activity_main">CLA Title</string>
+    <string name="package_name">com.clatitle.closingcosts</string>
+    <string name="custom_url_scheme">com.clatitle.closingcosts</string>
+</resources>
