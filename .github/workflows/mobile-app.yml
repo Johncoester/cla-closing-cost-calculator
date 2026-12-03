@@ -15,7 +15,9 @@ on:
   pull_request:
     paths: ["app/**", ".github/workflows/mobile-app.yml"]
 
-concurrency: { group: mobile-app-${{ github.ref }}, cancel-in-progress: true }
+concurrency:
+  group: mobile-app-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   android:
