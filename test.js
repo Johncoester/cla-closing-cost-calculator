@@ -33,6 +33,15 @@ const line=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0)
 // Dec 2 2026: 44 staff-only states (States tab Public = N) with Stewart premiums, counties, recording fees and transfer taxes
 {const SW="Stewart Title Guaranty",q=o=>X.calc(R,inp(Object.assign({uw:SW,pol:"basic",payoff:0},o))),ln=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0);
  ok(X.stateLists(R).pub.length===7&&X.stateLists(R).all.length===51&&!X.stateLists(R).pub.includes("TX"),"States: 7 public, 51 for staff");
+// Dec 7 2026: Fidelity (FNF) manuals from Terrence Gabriel for 41 more states (staff-only)
+{const F="Fidelity National Title",fp=o=>X.premiums(R,inp(Object.assign({uw:F,pol:"basic"},o)));
+ ok(near(fp({state:"TX",county:"Harris",price:400000,loan:320000}).owner,2262),"Fidelity TX 3/1/2026 promulgated owner's $400k = $2,262 (780 + 300 x 4.94)");
+ ok(near(fp({state:"CA",county:"Los Angeles",price:400000,loan:320000}).owner,1372),"Fidelity CA table R $390,001-400,000 = $1,372");
+ ok(near(fp({state:"AZ",county:"Maricopa",price:400000,loan:320000}).owner,1698),"Fidelity AZ Zone 1 $380,001-400,000 = $1,698");
+ ok(near(fp({state:"NV",county:"Clark",price:400000,loan:320000}).owner,1710),"Fidelity NV Zone 1 $390,001-400,000 = $1,710");
+ ok(near(fp({state:"GA",county:"Fulton",price:400000,loan:320000}).owner,550+300*4.85)&&near(fp({state:"GA",county:"Fulton",price:400000,loan:320000}).lenderActual,200),"Fidelity GA owner's $400k $2,005; loan with owner's $200");
+ ok(near(fp({type:"refi",state:"OH",county:"Franklin",loan:300000}).lenderActual,0.7*(1000+50*3.10)),"Fidelity OH refinance 70% of the 8/1/2026 bureau loan rate");
+ ok(near(fp({type:"refi",state:"CA",county:"Los Angeles",loan:300000}).lenderActual,505),"Fidelity CA residential loan rate $250,001-500,000 = $505");}
  ok(near(X.premiums(R,inp({uw:SW,state:"TX",county:"Harris",price:400000,loan:320000,pol:"basic"})).owner,2413),"TX promulgated owner's $400k = $2,413 (832 + 300 x 5.27)");
  const ny=q({state:"NY",county:"Kings",price:600000,loan:480000});ok(near(ln(ny,/^NYC real property/),8550)&&near(ln(ny,/^Mortgage recording/),8640)&&near(ln(ny,/^State transfer/),2400),"NY Kings $600k: RPTT 1.425%, MRT 1.8%, state $2/$500");
  const wa=q({state:"WA",county:"King",price:600000,loan:480000});ok(near(ln(wa,/^State real estate excise/),525000*0.011+75000*0.0128),"WA graduated REET (1.10% to $525k, 1.28% above)");
