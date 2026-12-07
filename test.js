@@ -32,7 +32,7 @@ const line=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0)
  ok(near(X.premiums(R,inp({pol:"basic"})).owner,2276.5)&&X.premiums(R,inp({})).owner!==pr({}).owner,"Fidelity MD rows unchanged and kept separate");}
 // Dec 2 2026: 44 staff-only states (States tab Public = N) with Stewart premiums, counties, recording fees and transfer taxes
 {const SW="Stewart Title Guaranty",q=o=>X.calc(R,inp(Object.assign({uw:SW,pol:"basic",payoff:0},o))),ln=(r,re)=>r.lines.filter(l=>re.test(l.item)).reduce((a,l)=>a+l.b+l.s,0);
- ok(X.stateLists(R).pub.length===7&&X.stateLists(R).all.length===51&&!X.stateLists(R).pub.includes("TX"),"States: 7 public, 51 for staff");
+ ok(X.stateLists(R).pub.length===7&&X.stateLists(R).all.length===50&&!X.stateLists(R).pub.includes("TX"),"States: 7 public, 50 for staff (Utah off)");
 // Dec 7 2026: Fidelity (FNF) manuals from Terrence Gabriel for 41 more states (staff-only)
 {const F="Fidelity National Title",fp=o=>X.premiums(R,inp(Object.assign({uw:F,pol:"basic"},o)));
  ok(near(fp({state:"TX",county:"Harris",price:400000,loan:320000}).owner,2262),"Fidelity TX 3/1/2026 promulgated owner's $400k = $2,262 (780 + 300 x 4.94)");
